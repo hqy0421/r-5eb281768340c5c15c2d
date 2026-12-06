@@ -13,6 +13,7 @@ from graintrace.inference.sensitivity import sensitivity
 from graintrace.rounds.paperwork import report_csv, ticket_csv, ticket_sheet
 from graintrace.rounds.records import elapsed_overview, inspect_ticket, lineup_index
 from graintrace.rounds.study_sheet import study_sheet
+from graintrace.rounds.witness import group_index
 
 
 STUDY = re.compile(r"/api/studies/([a-z0-9-]+)")
@@ -56,6 +57,9 @@ class StudioRoutes:
             with self.store.transaction() as db:
                 return {"categories": CATEGORIES, "notes": current_notes(db),
                         "batches": self.store.batches(db), "readings": self.store.history(db)}
+        if path == "/api/witness-groups":
+            with self.store.transaction() as db:
+                return group_index(self.store, db)
         return None
 
     def post(self, path, body):

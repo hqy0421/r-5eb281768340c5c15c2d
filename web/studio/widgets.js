@@ -99,7 +99,8 @@ export function colorCell(info, labelText) {
 export function descriptor(record) {
   if (!record) return "Empty";
   if (record.kind === "control") return "Reference";
-  return "A " + record.step + " · B " + record.band + " · " + record.layer.replace(">", " → ");
+  const setting = "A " + record.step + " · B " + record.band + " · " + record.layer.replace(">", " → ");
+  return record.kind === "witness" ? "Witness · " + setting : setting;
 }
 
 export function exportFile(name, text, media) {

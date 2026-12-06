@@ -13,6 +13,7 @@ from graintrace.color import REFERENCE
 from graintrace.inference import evaluate
 from graintrace.http.studio import StudioRoutes
 from graintrace.rounds import preview, receive
+from graintrace.rounds.witness import link_final, link_witness, register_group
 
 ROOT = Path(__file__).resolve().parents[2]
 STATIC = {
@@ -21,7 +22,7 @@ STATIC = {
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/workshop.css": ("workshop.css", "text/css; charset=utf-8"),
     **{f"/studio/{name}.js": (f"studio/{name}.js", "text/javascript; charset=utf-8")
-       for name in ("desk", "widgets", "archive", "dossiers", "analysis", "tickets", "notebook", "coverage", "sensitivity")},
+       for name in ("desk", "widgets", "archive", "dossiers", "analysis", "tickets", "notebook", "coverage", "sensitivity", "witness")},
 }
 BATCH_READINGS = re.compile(r"/api/batches/([a-z0-9-]+)/readings")
 TICKET_RESULTS = re.compile(r"/api/tickets/([a-z0-9-]+)/results")
@@ -42,6 +43,7 @@ class Workbench:
                 "batches": self.store.batches(db),
                 "history": self.store.history(db),
                 "tickets": self.store.tickets(db),
+                "witness_groups": self.store.witness_groups(db),
             }
 
     def post(self, path, body):
@@ -57,6 +59,12 @@ class Workbench:
                 return HTTPStatus.OK, preview(evaluated, body.get("candidate"), body.get("budget"))
 
         with self.store.transaction(write=True) as db:
+            if path == "/api/witness-groups":
+                return HTTPStatus.CREATED, register_group(self.store, db, body)
+            if path == "/api/witness-groups/witness":
+                return HTTPStatus.CREATED, link_witness(self.store, db, body)
+            if path == "/api/witness-groups/final":
+                return HTTPStatus.CREATED, link_final(self.store, db, body)
             if path == "/api/batches":
                 self.store.add_batch(db, body.get("code"), body.get("label"))
                 return HTTPStatus.CREATED, {"code": body["code"]}

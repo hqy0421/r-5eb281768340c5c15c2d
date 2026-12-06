@@ -63,9 +63,9 @@ def setting(record):
 def observation(record):
     object_body(record)
     slot = choice(record.get("slot"), SLOTS, "slot")
-    kind = choice(record.get("kind"), ("control", "tile"), "observation kind")
+    kind = choice(record.get("kind"), ("control", "tile", "witness"), "observation kind")
     reading = {"slot": slot, "kind": kind, "color": vector(record.get("color"))}
-    if kind == "tile":
+    if kind in ("tile", "witness"):
         reading.update(setting(record))
     return reading
 
@@ -85,6 +85,15 @@ CREATE TABLE IF NOT EXISTS tickets (
     code TEXT PRIMARY KEY,
     payload TEXT NOT NULL,
     result_batch TEXT UNIQUE REFERENCES batches(code)
+);
+CREATE TABLE IF NOT EXISTS witness_groups (
+    code TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    held_step INTEGER NOT NULL,
+    witness_batch TEXT REFERENCES batches(code),
+    witness_slot TEXT,
+    final_batch TEXT REFERENCES batches(code),
+    final_slot TEXT
 );
 """
 
@@ -187,6 +196,81 @@ class Store:
 
     def close_ticket(self, db, code, batch):
         db.execute("UPDATE tickets SET result_batch = ? WHERE code = ?", (batch, code))
+
+    def observation_exists(self, db, batch, slot):
+        return db.execute(
+            "SELECT 1 FROM observations WHERE batch = ? AND slot = ?", (batch, slot)
+        ).fetchone() is not None
+
+    def create_witness_group(self, db, code, name, held_step):
+        code = identifier(code)
+        name = label(name)
+        held_step = integer(held_step, 0, 12)
+        if db.execute("SELECT 1 FROM witness_groups WHERE code = ?", (code,)).fetchone():
+            raise Conflict("That witness group code already exists.")
+        db.execute(
+            "INSERT INTO witness_groups (code, label, held_step) VALUES (?, ?, ?)",
+            (code, name, held_step),
+        )
+
+    def attach_witness(self, db, code, batch, slot):
+        identifier(code), identifier(batch), choice(slot, SLOTS, "slot")
+        row = db.execute("SELECT * FROM witness_groups WHERE code = ?", (code,)).fetchone()
+        if row is None:
+            raise LookupError("Witness group not found.")
+        if row["witness_batch"] is not None:
+            raise Conflict("This group already has a mid-process witness.")
+        record = self._witness_observation(db, batch, slot, "Witness", "witness")
+        db.execute(
+            "UPDATE witness_groups SET witness_batch = ?, witness_slot = ? WHERE code = ?",
+            (batch, slot, code),
+        )
+        return record
+
+    def attach_final(self, db, code, batch, slot):
+        identifier(code), identifier(batch), choice(slot, SLOTS, "slot")
+        row = db.execute("SELECT * FROM witness_groups WHERE code = ?", (code,)).fetchone()
+        if row is None:
+            raise LookupError("Witness group not found.")
+        if row["final_batch"] is not None:
+            raise Conflict("This group already has a finished tile.")
+        record = self._witness_observation(db, batch, slot, "Finished tile", "tile")
+        db.execute(
+            "UPDATE witness_groups SET final_batch = ?, final_slot = ? WHERE code = ?",
+            (batch, slot, code),
+        )
+        return record
+
+    def _witness_observation(self, db, batch, slot, word, expected_kind):
+        row = db.execute(
+            "SELECT payload FROM observations WHERE batch = ? AND slot = ?", (batch, slot)
+        ).fetchone()
+        if row is None:
+            raise LookupError(f"{word} reading not found in that batch and slot.")
+        record = self.decorate(batch, json.loads(row["payload"]))
+        if record["kind"] != expected_kind:
+            raise Conflict(f"A {word.lower()} link needs a {expected_kind} reading.")
+        return record
+
+    def witness_groups(self, db):
+        rows = db.execute("SELECT * FROM witness_groups ORDER BY code")
+        result = []
+        for row in rows:
+            group = dict(row)
+            group["witness"] = self._linked_reading(db, row["witness_batch"], row["witness_slot"])
+            group["final"] = self._linked_reading(db, row["final_batch"], row["final_slot"])
+            result.append(group)
+        return result
+
+    def _linked_reading(self, db, batch, slot):
+        if batch is None:
+            return None
+        row = db.execute(
+            "SELECT payload FROM observations WHERE batch = ? AND slot = ?", (batch, slot)
+        ).fetchone()
+        if row is None:
+            return None
+        return self.decorate(batch, json.loads(row["payload"]))
 
     def seed(self, path):
         data = json.loads(Path(path).read_text(encoding="utf-8"))

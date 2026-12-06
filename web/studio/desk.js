@@ -5,6 +5,7 @@ import { studyDialog } from "./dossiers.js";
 import { notebookDialog } from "./notebook.js";
 import { sensitivityDialog } from "./sensitivity.js";
 import { ticketDialog } from "./tickets.js";
+import { witnessDialog } from "./witness.js";
 
 const form = document.querySelector("#compare-form");
 const workspace = document.querySelector("#studio-dialog");
@@ -51,6 +52,7 @@ const tools = {
   "#audit-tools": () => archiveAudit(workspace, api, document.querySelector("#batch-filter").value),
   "#import-tools": () => importDialog(workspace, api, archiveChanged),
   "#ticket-tools": () => ticketDialog(workspace, api),
+  "#witness-tools": () => witnessDialog(workspace, api),
   "#notebook-tools": () => notebookDialog(workspace, api, document.querySelector("#batch-filter").value),
 };
 

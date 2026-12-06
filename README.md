@@ -29,6 +29,7 @@ The tray preview includes one reference in each used zone and places tiles acros
 - **Inspect batch references** reports the reference spread and the readings that use each reference. **Archive notebook** stores separate observations about archived readings.
 - **Import a tray CSV** validates all rows before adding an independent batch. Start with the provided CSV template. The batch inspector also exports original slot coordinates and numerical values.
 - **Ticket desk** opens the exact physical arrangement of an issued tray and provides a printable worksheet for initial measurement or the archived return.
+- **Witness groups** pair a mid-process witness tile (held back before the second layer) with the finished tile from the same group. A group can be registered before either reading arrives; its held step is recorded and the index states whether the witness or the finished tile is still missing. Witness readings carry their own `witness` kind, so they stay visible in the archive but never enter comparison evidence, candidate intervals, reference audits or finished-tile statistics. Opening a group shows both readings side by side.
 
 ## Test
 

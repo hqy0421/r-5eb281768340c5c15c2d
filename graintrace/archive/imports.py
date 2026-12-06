@@ -21,11 +21,11 @@ def entry(fields):
         }
     except ValueError as error:
         raise ValueError("Enter three numeric color components.") from error
-    if result["kind"] == "tile":
+    if result["kind"] in ("tile", "witness"):
         try:
             result["step"], result["band"] = int(record["step"]), int(record["band"])
         except ValueError as error:
-            raise ValueError("Use whole-number coordinates for a tile.") from error
+            raise ValueError("Use whole-number coordinates for a tile or witness.") from error
         result["layer"] = record["layer"]
     elif any(record[field] for field in ("step", "band", "layer")):
         raise ValueError("A reference uses empty step, band and layer fields.")

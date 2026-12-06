@@ -129,6 +129,17 @@
 .studio-cell small { color: #486359; }
 .studio-cell[data-kind="empty"] { border-style: dashed; }
 .studio-cell[data-kind="control"] { background: #dceee5; }
+.witness-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.witness-card { min-height: 110px; }
+.witness-card[data-kind="witness"] { background: #f3ead6; border-color: #d8c194; }
+.witness-card[data-kind="tile"] { background: #dceee5; }
+.witness-card h4 { margin: 0 0 6px; }
+.witness-state[data-bad="true"] { color: #8a5a00; font-weight: 600; }
+.witness-state[data-bad="false"] { color: #1f6b46; font-weight: 600; }
 .coverage .studio-table { max-inline-size: 100%; }
 .coverage table td { padding: 4px; text-align: center; min-width: 37px; }
 .coverage-cell {

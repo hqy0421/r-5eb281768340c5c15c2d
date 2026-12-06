@@ -210,3 +210,79 @@ class WorkbenchTests(unittest.TestCase):
         archive = self.request("/api/workbench")
         returned = archive["tickets"][0]["result_batch"]
         self.assertEqual([row["code"] for row in archive["batches"] if row["code"].endswith("-return")], [returned])
+
+    def test_witness_group_registers_early_and_tracks_which_side_is_missing(self):
+        self.request("/api/witness-groups",
+                     {"code": "linen-run", "label": "Linen group 7", "held_step": 3}, 201)
+        # A group may be registered again only with a new code.
+        self.request("/api/witness-groups",
+                     {"code": "linen-run", "label": "Duplicate", "held_step": 3}, 409)
+        index = self.request("/api/witness-groups")
+        self.assertEqual(index["total"], 1)
+        self.assertEqual(index["awaiting"], 1)
+        group = index["groups"][0]
+        self.assertEqual(group["missing"], ["witness", "final"])
+        self.assertFalse(group["complete"])
+
+        self.create_batch("run-07")
+        self.add("run-07", "A2", "witness", [58, 10, 6],
+                 step=3, band=2, layer="veil>field")
+        linked = self.request("/api/witness-groups/witness",
+                              {"group": "linen-run", "batch": "run-07", "slot": "A2"}, 201)
+        self.assertEqual(linked["kind"], "witness")
+        group = self.request("/api/witness-groups")["groups"][0]
+        self.assertEqual(group["missing"], ["final"])
+        self.assertEqual(group["witness"]["id"], "run-07:A2")
+        # Linking a second witness to the same group is rejected.
+        self.request("/api/witness-groups/witness",
+                     {"group": "linen-run", "batch": "run-07", "slot": "A2"}, 409)
+        # An unknown reading cannot be linked.
+        self.request("/api/witness-groups/final",
+                     {"group": "linen-run", "batch": "run-07", "slot": "B3"}, 404)
+
+        self.add("run-07", "B3", "tile", [64, 12, 8],
+                 step=5, band=2, layer="veil>field")
+        self.request("/api/witness-groups/final",
+                     {"group": "linen-run", "batch": "run-07", "slot": "B3"}, 201)
+        index = self.request("/api/witness-groups")
+        group = index["groups"][0]
+        self.assertTrue(group["complete"])
+        self.assertEqual(group["missing"], [])
+        self.assertEqual(index["complete"], 1)
+        self.assertEqual(group["final"]["id"], "run-07:B3")
+        self.assertEqual(group["held_step"], 3)
+
+    def test_witness_readings_never_count_as_finished_tiles(self):
+        self.create_batch("held-set")
+        witness_color = [90, 40, 40]
+        self.add("held-set", "A1", "control", [60, 0, 0])
+        self.add("held-set", "A2", "witness", witness_color,
+                 step=4, band=2, layer="veil>field")
+        # The witness is visible in the raw archive history with its own kind.
+        history = self.request("/api/workbench")["history"]
+        stored = next(row for row in history if row["id"] == "held-set:A2")
+        self.assertEqual(stored["kind"], "witness")
+        self.assertEqual(stored["color"], witness_color)
+        # But comparison evidence, candidates and distances ignore it entirely.
+        evaluated = self.comparison()
+        self.assertNotIn("held-set:A2", {tile["id"] for tile in evaluated["comparisons"]})
+        self.assertTrue(all(tile["kind"] == "tile" for tile in evaluated["comparisons"]))
+        # A finished tile in the same slot coordinates does participate.
+        self.add("held-set", "A3", "tile", [64, 12, 8],
+                 step=4, band=2, layer="veil>field")
+        evaluated = self.comparison()
+        ids = {tile["id"]: tile for tile in evaluated["comparisons"]}
+        self.assertIn("held-set:A3", ids)
+        self.assertNotIn("held-set:A2", ids)
+        self.assertTrue(ids["held-set:A3"]["qualifies"])
+
+    def test_witness_group_validation_rejects_bad_codes_and_steps(self):
+        self.request("/api/witness-groups",
+                     {"code": "Bad Code", "label": "x", "held_step": 3}, 400)
+        self.request("/api/witness-groups",
+                     {"code": "ok-group", "label": "x", "held_step": 99}, 400)
+        self.request("/api/witness-groups",
+                     {"code": "ok-group", "label": "  ", "held_step": 3}, 400)
+        self.assertEqual(self.request("/api/witness-groups")["total"], 0)
+        self.request("/api/witness-groups/witness",
+                     {"group": "missing", "batch": "x", "slot": "A2"}, 404)

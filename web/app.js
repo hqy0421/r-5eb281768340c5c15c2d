@@ -12,6 +12,7 @@ const esc = value => String(value).replace(/[&<>"']/g, char => ({
 })[char]);
 const number = value => Number(value).toFixed(2);
 const reading = vector => vector.map(number).join(" / ");
+const KIND_LABEL = { tile: "Tile", witness: "Witness", control: "Reference" };
 const setting = entry => `A ${entry.step} · B ${entry.band} · ${entry.layer.replace(">", " → ")}`;
 
 function message(text, error = false) {
@@ -49,8 +50,8 @@ function renderArchive() {
   get("#archive-count").textContent = `${state.archive.batches.length} batches · ${state.archive.history.length} readings`;
   get("#history").innerHTML = table(["Reading", "Zone", "Kind", "Setting", "Measured L* / a* / b*"],
     history.map(item => [
-      item.id, item.zone, item.kind === "tile" ? "Tile" : "Reference",
-      item.kind === "tile" ? setting(item) : "—", reading(item.color)
+      item.id, item.zone, KIND_LABEL[item.kind] || item.kind,
+      item.kind === "control" ? "—" : setting(item), reading(item.color)
     ]), "No readings in this batch yet.");
 }
 
@@ -234,7 +235,7 @@ submit(get("#batch-form"), async form => {
 submit(readingForm, async form => {
   const data = values(form);
   const record = { slot: data.slot, kind: data.kind, color: color(data) };
-  if (data.kind === "tile") {
+  if (data.kind !== "control") {
     Object.assign(record, { step: Number(data.step), band: Number(data.band), layer: data.layer });
   }
   await api(`/api/batches/${encodeURIComponent(data.batch)}/readings`, record);

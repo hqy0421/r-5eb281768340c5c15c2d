@@ -46,6 +46,7 @@
       <button id="audit-tools" type="button">Inspect batch references</button>
       <button id="import-tools" type="button">Import a tray CSV</button>
       <button id="ticket-tools" type="button">Ticket desk and worksheets</button>
+      <button id="witness-tools" type="button">Witness groups</button>
       <button id="notebook-tools" type="button">Archive notebook</button>
     </div>
     <div class="workbench">
@@ -85,7 +86,7 @@
           <div class="fields">
             <label>Batch<select name="batch" required></select></label>
             <label>Slot<select name="slot"></select></label>
-            <label>Kind<select name="kind"><option value="tile">Tile</option><option value="control">Reference</option></select></label>
+            <label>Kind<select name="kind"><option value="tile">Tile</option><option value="witness">Witness (held back)</option><option value="control">Reference</option></select></label>
           </div>
           <fieldset id="settings" class="fields">
             <label>Step A<input name="step" type="number" min="0" max="12" value="4" required></label>
